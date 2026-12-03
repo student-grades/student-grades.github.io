@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة درجات الطلاب</title>
+<link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {--neon: #ff00ff}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo', sans-serif}
+body {background:#000;color:#fff; user-select: none; overflow-x: hidden;}
+#particlesCanvas {position: fixed; inset: 0; z-index: -999;}
+.header {position:sticky;top:0;z-index:9999;padding:15px;background:rgba(0,0,0,0.98);border-bottom:3px solid var(--neon);display:flex;justify-content:space-between;align-items:center; flex-wrap: wrap;}
+.logo {font-size:1.6em;font-weight:900;color:var(--neon);text-shadow:0 0 15px var(--neon)}
+.datetime{color:var(--neon);font-weight:800;font-size:0.8em;width:100%;text-align:center;margin-top:5px}
+.header-tools{display:flex;gap:10px;align-items:center; flex-wrap: wrap;}
+#colorPicker {width:40px;height:40px;border:none;border-radius:10px;cursor:pointer;border:2px solid #333}
+.lang-switch {display:flex;gap:5px;background:#111;padding:5px;border-radius:12px;border:2px solid #333}
+.lang-btn {padding:8px 12px;background:transparent;border:none;border-radius:8px;color:#ccc;cursor:pointer;font-weight:900;font-size:0.8em}
+.lang-btn.active {background:var(--neon);color:#000}
+.container {padding:120px 10px 50px;display:flex;justify-content:center}
+.card {background:rgba(15,15,15,0.98);border:3px solid var(--neon);border-radius:20px;padding:20px;width:100%;max-width:1000px;box-shadow:0 0 30px var(--neon); overflow: hidden;}
+.card h1{text-align:center;font-size:1.8em;color:var(--neon);margin-bottom:10px;text-shadow:0 0 10px var(--neon); word-break: break-word;}
+.tabs {display:flex;background:#0a0a0a;border-radius:15px;padding:6px;margin-bottom:20px;border:2px solid #222}
+.tab {flex:1;padding:12px;border:none;background:transparent;color:#888;border-radius:12px;cursor:pointer;font-weight:900}
+.tab.active {background:var(--neon);color:#000}
+.group{margin-bottom:15px}
+.group label{display:block;margin-bottom:6px;font-weight:700}
+.field input,.field select{width:100%;padding:14px;background:#050505;border:2px solid #333;border-radius:12px;color:#fff;font-size:1em}
+.field-row{display:flex;gap:10px; flex-wrap: wrap;}
+.field-row .field{flex:1; min-width: 140px;}
+.btn {width:100%;padding:15px;background:var(--neon);border:none;border-radius:12px;color:#000;font-weight:900;font-size:1.1em;cursor:pointer;margin-top:10px}
+.btn:hover{box-shadow:0 0 20px var(--neon)}
+.btn-small{padding:10px 15px;font-size:0.9em;width:auto;margin:5px; flex-shrink: 0;}
+.btn-danger{background:#ff4444;color:#fff}
+.alert{padding:15px;background:#ffaa00;color:#000;border-radius:12px;margin:15px 0;font-weight:900;text-align:center}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+table{width:100%;border-collapse:collapse;margin:15px 0; font-size: 0.9em;}
+table th{background:var(--neon);color:#000;padding:10px;text-align:center}
+table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
+.status-pass{color:#00ff88;font-weight:900}
+.status-fail{color:#ff4444;font-weight:900}
+.hidden{display:none !important}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:15px 0}
+.stat-box{background:#0a0a0a;border:2px solid var(--neon);padding:15px;border-radius:15px;text-align:center}
+.stat-box h3{color:var(--neon);font-size:1.8em}
+.login-box{max-width:400px;margin:50px auto;text-align:center}
+</style>
+</head>
+<body oncontextmenu="return false">
+<canvas id="particlesCanvas"></canvas>
+
+<div id="loginScreen" class="container">
+  <div class="card login-box">
+    <h2 style="color:var(--neon)">تسجيل دخول الدكتور</h2>
+    <div class="group"><label id="lUser">اسم المستخدم</label><div class="field"><input type="text" id="username" placeholder="admin"></div></div>
+    <div class="group"><label id="lPass">كلمة السر</label><div class="field"><input type="password" id="password" placeholder="********"></div></div>
+    <button class="btn" onclick="login()" id="btnLogin">دخول</button>
+    <button class="btn" style="background:#333;color:#fff" onclick="enterAsStudent()" id="btnStudent">دخول كطالب</button>
+  </div>
+</div>
+
+<div id="mainSystem" class="hidden">
+  <div class="header">
+    <div><div class="logo">📊 <span id="logoText">نظام الدرجات</span></div><div class="datetime" id="datetime"></div></div>
+    <div class="header-tools">
+      <button class="btn btn-small btn-danger" onclick="logout()" id="btnLogout">خروج</button>
+      <input type="color" id="colorPicker" value="#ff00ff">
+      <div class="lang-switch">
+        <button class="lang-btn" data-lang="jp">日本語</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn active" data-lang="ar">عربي</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h1 id="title">نظام إدارة درجات الطلاب</h1>
+      <div class="tabs" id="tabsContainer">
+        <button class="tab active" data-tab="doctor" id="tabDoctor">لوحة الدكتور</button>
+        <button class="tab" data-tab="student" id="tabStudent">بوابة الطالب</button>
+      </div>
+
+      <div id="doctorTab">
+        <div class="group">
+          <label id="lSubject">اسم المادة</label>
+          <div class="field-row">
+            <div class="field"><input type="text" id="subjectName" placeholder="مثال: Digital transformation"></div>
+            <button class="btn btn-small" onclick="addSubject()" id="btnAddSub">إضافة</button>
+          </div>
+        </div>
+        <div class="group"><label id="lSelectSub">اختر المادة</label><div class="field"><select id="subjectList" onchange="loadStudents()"></select></div></div>
+        <div id="noSubjectAlert" class="alert hidden">⚠️ لازم الدكتور يضيف مادة الاول</div>
+        <div class="tools"><input type="text" id="searchStu" placeholder="بحث عن طالب..." onkeyup="searchStudent()" style="flex:2;padding:10px;border-radius:10px;background:#111;border:2px solid var(--neon);color:#fff"><button class="btn btn-small" style="background:#00ff88;color:#000" onclick="exportExcel()" id="btnExport">📊 تصدير Excel</button></div>
+        <div class="group">
+          <label id="lAddStudent">إضافة طالب جديد</label>
+          <div class="field-row">
+            <div class="field"><input type="text" id="stuName" placeholder="اسم الطالب"></div>
+            <div class="field"><input type="text" id="stuNationalID" placeholder="الرقم القومي 14 رقم" maxlength="14"></div>
+            <button class="btn btn-small" onclick="addStudent()" id="btnAddStu">إضافة</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+        <table id="studentsTable">
+          <thead><tr><th id="thName">الاسم</th><th id="thID">الرقم القومي</th><th id="thGrade">الدرجة</th><th id="thStatus">الحالة</th><th id="thAction">إجراء</th></tr></thead>
+          <tbody id="studentsBody"></tbody>
+        </table>
+        </div>
+      </div>
+
+      <div id="studentTab" class="hidden">
+        <div id="noSubjectAlertStudent" class="alert hidden">⚠️ لا توجد مواد متاحة حاليا. تواصل مع الدكتور</div>
+        <div class="group"><label id="lSelectSub2">اختر المادة</label><div class="field"><select id="subjectListStudent"></select></div></div>
+        <div class="group"><label id="lName">الاسم</label><div class="field"><input type="text" id="checkName" placeholder="اكتب اسمك بالكامل"></div></div>
+        <div class="group"><label id="lID">الرقم القومي</label><div class="field"><input type="text" id="checkNationalID" placeholder="اكتب رقمك القومي" maxlength="14"></div></div>
+        <button class="btn" onclick="showResult()" id="btnShow">عرض النتيجة</button>
+        <div id="resultBox" class="hidden">
+          <h2 id="resName"></h2>
+          <div class="stats">
+            <div class="stat-box"><h3 id="resGrade">0</h3><p id="lYourGrade">درجتك</p></div>
+            <div class="stat-box"><h3 id="resStatus">-</h3><p id="lStatus">الحالة</p></div>
+            <div class="stat-box"><h3 id="resRank">0</h3><p id="lRank">ترتيبك</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script>
+let isDoctor = false;
+let currentStudents = [];
+let subjects = []; // البيانات بتيجي من Firebase
+
+const AUTH_SUFFIX = "@amir-b4913.firebaseapp.com";
+async function login(){
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value;
+  const email = u.includes('@') ? u : u + AUTH_SUFFIX;
+  try{
+    await firebase.auth().signInWithEmailAndPassword(email, p);
+    isDoctor = true; sessionStorage.setItem('role','doctor'); showMain(); init();
+  }catch(e){ alert("خطأ في البيانات"); }
+}
+function enterAsStudent(){ isDoctor = false; sessionStorage.setItem('role','student'); showMain(); init(); }
+function showMain(){ document.getElementById('loginScreen').classList.add('hidden'); document.getElementById('mainSystem').classList.remove('hidden'); if(isDoctor){document.getElementById('tabsContainer').classList.remove('hidden'); document.getElementById('doctorTab').classList.remove('hidden'); document.getElementById('studentTab').classList.add('hidden');} else {document.getElementById('tabsContainer').classList.add('hidden'); document.getElementById('doctorTab').classList.add('hidden'); document.getElementById('studentTab').classList.remove('hidden');} }
+function logout(){ const done=()=>{ sessionStorage.clear(); location.reload(); }; firebase.auth().signOut().then(done).catch(done); }
+
+const LANG = {
+  ar:{title:"نظام إدارة درجات الطلاب",logoText:"نظام الدرجات",tabDoctor:"لوحة الدكتور",tabStudent:"بوابة الطالب",lUser:"اسم المستخدم",lPass:"كلمة السر",btnLogin:"دخول",btnStudent:"دخول كطالب",btnLogout:"خروج",lSubject:"اسم المادة",btnAddSub:"إضافة",lSelectSub:"اختر المادة",lAddStudent:"إضافة طالب جديد",btnAddStu:"إضافة",thName:"الاسم",thID:"الرقم القومي",thGrade:"الدرجة",thStatus:"الحالة",thAction:"إجراء",lSelectSub2:"اختر المادة",lName:"الاسم",lID:"الرقم القومي",btnShow:"عرض النتيجة",lYourGrade:"درجتك",lStatus:"الحالة",lRank:"ترتيبك",err:"املأ كل الحقول",saved:"تم الحفظ ✅",notFound:"البيانات غير صحيحة",noSubjects:"لا توجد مواد متاحة"},
+  en:{title:"Student Grades System",logoText:"Grades System",tabDoctor:"Doctor Panel",tabStudent:"Student Portal",lUser:"Username",lPass:"Password",btnLogin:"Login",btnStudent:"Enter as Student",btnLogout:"Logout",lSubject:"Subject Name",btnAddSub:"Add",lSelectSub:"Select Subject",lAddStudent:"Add New Student",btnAddStu:"Add",thName:"Name",thID:"National ID",thGrade:"Grade",thStatus:"Status",thAction:"Action",lSelectSub2:"Select Subject",lName:"Name",lID:"National ID",btnShow:"Show Result",lYourGrade:"Your Grade",lStatus:"Status",lRank:"Your Rank",err:"Fill all fields",saved:"Saved ✅",notFound:"Wrong data",noSubjects:"No subjects available"},
+  jp:{title:"成績管理システム",logoText:"成績システム",tabDoctor:"教師パネル",tabStudent:"学生ポータル",lUser:"ユーザー名",lPass:"パスワード",btnLogin:"ログイン",btnStudent:"学生として入る",btnLogout:"ログアウト",lSubject:"科目名",btnAddSub:"追加",lSelectSub:"科目選択",lAddStudent:"学生追加",btnAddStu:"追加",thName:"名前",thID:"国民ID",thGrade:"成績",thStatus:"状態",thAction:"操作",lSelectSub2:"科目選択",lName:"名前",lID:"国民ID",btnShow:"結果表示",lYourGrade:"あなたの成績",lStatus:"状態",lRank:"順位",err:"入力してください",saved:"保存 ✅",notFound:"データが違います",noSubjects:"科目がありません"}
+};
+let lang = 'ar';
+
+function render(){const t=LANG[lang];document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang;Object.keys(t).forEach(k=>{if(document.getElementById(k))document.getElementById(k).textContent=t[k]});updateSubjectList()}
+document.querySelectorAll('.lang-btn').forEach(b=>b.onclick=()=>{document.querySelector('.lang-btn.active').classList.remove('active');b.classList.add('active');lang=b.dataset.lang;render()});
+
+function updateTime(){document.getElementById('datetime').textContent = new Date().toLocaleString(lang==='ar'?'ar-EG':lang==='en'?'en-US':'ja-JP')} setInterval(updateTime,1000); updateTime();
+document.getElementById('colorPicker').oninput=e=>document.documentElement.style.setProperty('--neon',e.target.value);
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelector('.tab.active').classList.remove('active');t.classList.add('active');document.getElementById('doctorTab').classList.toggle('hidden',t.dataset.tab==='student');document.getElementById('studentTab').classList.toggle('hidden',t.dataset.tab==='doctor')});
+
+// ===== Firebase =====
+const firebaseConfig = {
+  apiKey: "AIzaSyB692DqNeqP2vauwUGOmOwOys-5kKNB0m8",
+  authDomain: "amir-b4913.firebaseapp.com",
+  projectId: "amir-b4913",
+  storageBucket: "amir-b4913.firebasestorage.app",
+  messagingSenderId: "624932684520",
+  appId: "1:624932684520:web:20aa47db50cab78c74ff5d"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const gradesDoc = db.collection('grades').doc('data');
+
+function saveData(){
+  gradesDoc.set({ subjects: subjects, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+    .catch(e => alert('مشكلة في الحفظ: ' + e.message));
+}
+
+async function loadData(){
+  try{
+    const snap = await gradesDoc.get();
+    const d = snap.exists ? snap.data() : null;
+    subjects = (d && Array.isArray(d.subjects)) ? d.subjects : [];
+  }catch(e){
+    subjects = [];
+    alert('مشكلة في تحميل البيانات: ' + e.message);
+  }
+}
+
+function updateSubjectList(){
+  const s1=document.getElementById('subjectList');
+  const s2=document.getElementById('subjectListStudent');
+  s1.innerHTML=s2.innerHTML='<option value="">-- اختر المادة --</option>';
+  
+  if(subjects.length === 0){
+    document.getElementById('noSubjectAlert').classList.remove('hidden');
+    document.getElementById('noSubjectAlertStudent').classList.remove('hidden');
+    document.getElementById('btnShow').disabled = true;
+  } else {
+    document.getElementById('noSubjectAlert').classList.add('hidden');
+    document.getElementById('noSubjectAlertStudent').classList.add('hidden');
+    document.getElementById('btnShow').disabled = false;
+  }
+
+  subjects.forEach((sub, i)=>{
+    s1.innerHTML+=`<option value="${i}">${sub.name}</option>`;
+    s2.innerHTML+=`<option value="${i}">${sub.name}</option>`
+  })
+}
+
+function addSubject(){
+  const name=document.getElementById('subjectName').value.trim();
+  if(!name){alert(LANG[lang].err);return}
+  if(subjects.find(s=>s.name===name)) return alert("المادة موجودة");
+  subjects.push({name, students:[]});
+  saveData();
+  document.getElementById('subjectName').value='';
+  updateSubjectList(); alert(LANG[lang].saved)
+}
+
+function addStudent(){ 
+  const subIdx=document.getElementById('subjectList').value; 
+  const name=document.getElementById('stuName').value.trim(); 
+  const nationalID=document.getElementById('stuNationalID').value.trim(); 
+  if(subIdx===''||!name||!nationalID||nationalID.length!=14){alert(LANG[lang].err);return} 
+  if(subjects[subIdx].students.find(s=>s.national_id===nationalID)) return alert("الرقم القومي موجود");
+  subjects[subIdx].students.push({id: Date.now(), name, national_id: nationalID, grade: 0});
+  saveData();
+  document.getElementById('stuName').value='';document.getElementById('stuNationalID').value='';loadStudents() 
+}
+
+function loadStudents(){ 
+  const subIdx=document.getElementById('subjectList').value;if(subIdx==='')return;
+  currentStudents = subjects[subIdx].students;
+  let html='';
+  currentStudents.forEach(s=>{
+    const status = s.grade >= 50 ? '<span class="status-pass">ناجح</span>' : '<span class="status-fail">راسب</span>';
+    const gradeCell = isDoctor ? `<input type="number" min="0" max="100" value="${s.grade||''}" onchange="updateGrade(${s.id},this.value)" style="width:70px;background:#000;border:1px solid var(--neon);color:#fff;text-align:center">` : `${s.grade||'-'}`;
+    const actionCell = isDoctor ? `<button class="btn btn-danger btn-small" onclick="deleteStudent(${s.id})">حذف</button>` : '';
+    html+=`<tr><td>${s.name}</td><td>${s.national_id}</td><td>${gradeCell}</td><td>${s.grade ? status : '-'}</td><td>${actionCell}</td></tr>`
+  });
+  document.getElementById('studentsBody').innerHTML=html;
+}
+
+function updateGrade(id,val){
+  if(!isDoctor) return; 
+  const subIdx=document.getElementById('subjectList').value;
+  const stu = subjects[subIdx].students.find(s=>s.id==id);
+  if(stu) stu.grade = Number(val);
+  saveData(); loadStudents()
+}
+function deleteStudent(id){
+  if(!isDoctor) return; 
+  if(confirm("متأكد؟")){ 
+    const subIdx=document.getElementById('subjectList').value;
+    subjects[subIdx].students = subjects[subIdx].students.filter(s=>s.id!=id);
+    saveData(); loadStudents()
+  }
+}
+
+function searchStudent(){const term=document.getElementById('searchStu').value.toLowerCase(); const rows=document.querySelectorAll('#studentsBody tr'); rows.forEach(r=>{r.style.display = r.cells[0].textContent.toLowerCase().includes(term) ? '' : 'none'})}
+function exportExcel(){const subIdx=document.getElementById('subjectList').value; if(subIdx===''){alert("اختر مادة");return} const ws=XLSX.utils.json_to_sheet(currentStudents); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"الدرجات"); XLSX.writeFile(wb, "report.xlsx");}
+
+function showResult(){ 
+  const subIdx=document.getElementById('subjectListStudent').value; 
+  const name=document.getElementById('checkName').value.trim(); 
+  const nationalID=document.getElementById('checkNationalID').value.trim(); 
+  if(subIdx===''||!name||!nationalID){alert(LANG[lang].err);return} 
+  const students = subjects[subIdx].students;
+  const student=students.find(s=>s.name.toLowerCase()===name.toLowerCase() && s.national_id===nationalID); 
+  if(!student){alert(LANG[lang].notFound);return} 
+  const grades=students.map(s=>Number(s.grade)||0).sort((a,b)=>b-a); 
+  const rank=grades.indexOf(Number(student.grade))+1; 
+  document.getElementById('resName').textContent=student.name; 
+  document.getElementById('resGrade').textContent=student.grade||0; 
+  document.getElementById('resStatus').textContent=student.grade>=50?'ناجح':'راسب'; 
+  document.getElementById('resRank').textContent=rank; 
+  document.getElementById('resultBox').classList.remove('hidden') 
+}
+
+async function init(){
+  await loadData();
+  const role = sessionStorage.getItem('role');
+  if(role==='doctor'){
+    const user = await new Promise(r=>{ const un = firebase.auth().onAuthStateChanged(u=>{ un(); r(u); }); });
+    if(!user){ sessionStorage.clear(); location.reload(); return; }
+  }
+  render();
+  if(role==='doctor'){ isDoctor=true; showMain(); } else if(role==='student'){ isDoctor=false; showMain(); }
+}
+
+const cv=document.getElementById('particlesCanvas');const ctx=cv.getContext('2d');function resize(){cv.width=innerWidth;cv.height=innerHeight}resize();window.addEventListener('resize',resize);let stars=Array.from({length:70},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*2}));function draw(){ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--neon');stars.forEach(s=>{ctx.globalAlpha=0.4;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});requestAnimationFrame(draw)}draw();
+</script>
+</body>
+</html>
