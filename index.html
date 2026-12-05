@@ -108,6 +108,15 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
           <tbody id="studentsBody"></tbody>
         </table>
         </div>
+        <div id="settingsBox" style="border-top:2px solid #222;margin-top:25px;padding-top:20px">
+          <h2 id="lSettings" style="color:var(--neon);text-align:center;text-shadow:0 0 10px var(--neon);font-size:1.3em;margin-bottom:15px">⚙️ إعدادات الدخول</h2>
+          <div class="group"><label id="lCurPass">كلمة السر الحالية</label><div class="field"><input type="password" id="curPass" placeholder="********"></div></div>
+          <div class="field-row">
+            <div class="field"><label id="lNewUser" style="display:block;margin-bottom:6px;font-weight:700">اسم المستخدم الجديد</label><input type="text" id="newUser" placeholder="سيبه فاضي لو مش عايز تغيره"></div>
+            <div class="field"><label id="lNewPass" style="display:block;margin-bottom:6px;font-weight:700">كلمة السر الجديدة</label><input type="password" id="newPass" placeholder="6 أحرف على الأقل"></div>
+          </div>
+          <button class="btn" onclick="changeLogin()" id="btnSaveSettings">حفظ التغييرات</button>
+        </div>
       </div>
 
       <div id="studentTab" class="hidden">
@@ -151,10 +160,44 @@ function enterAsStudent(){ isDoctor = false; sessionStorage.setItem('role','stud
 function showMain(){ document.getElementById('loginScreen').classList.add('hidden'); document.getElementById('mainSystem').classList.remove('hidden'); if(isDoctor){document.getElementById('tabsContainer').classList.remove('hidden'); document.getElementById('doctorTab').classList.remove('hidden'); document.getElementById('studentTab').classList.add('hidden');} else {document.getElementById('tabsContainer').classList.add('hidden'); document.getElementById('doctorTab').classList.add('hidden'); document.getElementById('studentTab').classList.remove('hidden');} }
 function logout(){ const done=()=>{ sessionStorage.clear(); location.reload(); }; firebase.auth().signOut().then(done).catch(done); }
 
+async function changeLogin(){
+  const cur = document.getElementById('curPass').value;
+  const nu = document.getElementById('newUser').value.trim();
+  const np = document.getElementById('newPass').value;
+  if(!cur || (!nu && !np)) return alert('اكتب كلمة السر الحالية، والحاجة اللي عايز تغيرها');
+  if(np && np.length < 6) return alert('كلمة السر الجديدة لازم تكون 6 أحرف على الأقل');
+  const user = firebase.auth().currentUser;
+  if(!user) return alert('لازم تسجل دخول الأول');
+  try{
+    const cred = firebase.auth.EmailAuthProvider.credential(user.email, cur);
+    await user.reauthenticateWithCredential(cred);
+  }catch(e){
+    if(e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') return alert('كلمة السر الحالية غلط');
+    return alert('حصلت مشكلة: ' + e.message);
+  }
+  try{
+    if(nu){
+      const email = nu.includes('@') ? nu : nu + AUTH_SUFFIX;
+      await user.updateEmail(email);
+      alert('تم تغيير اسم المستخدم ✅');
+    }
+    if(np){
+      await user.updatePassword(np);
+      alert('تم تغيير كلمة السر ✅');
+    }
+    document.getElementById('curPass').value='';document.getElementById('newUser').value='';document.getElementById('newPass').value='';
+  }catch(e){
+    if(e.code === 'auth/email-already-in-use') alert('اسم المستخدم ده مستخدم قبل كده، اختار اسم تاني');
+    else if(e.code === 'auth/weak-password') alert('كلمة السر الجديدة ضعيفة، لازم 6 أحرف على الأقل');
+    else if(e.code === 'auth/invalid-email') alert('اسم المستخدم ده مش صالح، جرب اسم تاني');
+    else alert('حصلت مشكلة: ' + e.message);
+  }
+}
+
 const LANG = {
-  ar:{title:"نظام إدارة درجات الطلاب",logoText:"نظام الدرجات",tabDoctor:"لوحة الدكتور",tabStudent:"بوابة الطالب",lUser:"اسم المستخدم",lPass:"كلمة السر",btnLogin:"دخول",btnStudent:"دخول كطالب",btnLogout:"خروج",lSubject:"اسم المادة",btnAddSub:"إضافة",lSelectSub:"اختر المادة",lAddStudent:"إضافة طالب جديد",btnAddStu:"إضافة",thName:"الاسم",thID:"الرقم القومي",thGrade:"الدرجة",thStatus:"الحالة",thAction:"إجراء",lSelectSub2:"اختر المادة",lName:"الاسم",lID:"الرقم القومي",btnShow:"عرض النتيجة",lYourGrade:"درجتك",lStatus:"الحالة",lRank:"ترتيبك",err:"املأ كل الحقول",saved:"تم الحفظ ✅",notFound:"البيانات غير صحيحة",noSubjects:"لا توجد مواد متاحة"},
-  en:{title:"Student Grades System",logoText:"Grades System",tabDoctor:"Doctor Panel",tabStudent:"Student Portal",lUser:"Username",lPass:"Password",btnLogin:"Login",btnStudent:"Enter as Student",btnLogout:"Logout",lSubject:"Subject Name",btnAddSub:"Add",lSelectSub:"Select Subject",lAddStudent:"Add New Student",btnAddStu:"Add",thName:"Name",thID:"National ID",thGrade:"Grade",thStatus:"Status",thAction:"Action",lSelectSub2:"Select Subject",lName:"Name",lID:"National ID",btnShow:"Show Result",lYourGrade:"Your Grade",lStatus:"Status",lRank:"Your Rank",err:"Fill all fields",saved:"Saved ✅",notFound:"Wrong data",noSubjects:"No subjects available"},
-  jp:{title:"成績管理システム",logoText:"成績システム",tabDoctor:"教師パネル",tabStudent:"学生ポータル",lUser:"ユーザー名",lPass:"パスワード",btnLogin:"ログイン",btnStudent:"学生として入る",btnLogout:"ログアウト",lSubject:"科目名",btnAddSub:"追加",lSelectSub:"科目選択",lAddStudent:"学生追加",btnAddStu:"追加",thName:"名前",thID:"国民ID",thGrade:"成績",thStatus:"状態",thAction:"操作",lSelectSub2:"科目選択",lName:"名前",lID:"国民ID",btnShow:"結果表示",lYourGrade:"あなたの成績",lStatus:"状態",lRank:"順位",err:"入力してください",saved:"保存 ✅",notFound:"データが違います",noSubjects:"科目がありません"}
+  ar:{title:"نظام إدارة درجات الطلاب",logoText:"نظام الدرجات",tabDoctor:"لوحة الدكتور",tabStudent:"بوابة الطالب",lUser:"اسم المستخدم",lPass:"كلمة السر",btnLogin:"دخول",btnStudent:"دخول كطالب",btnLogout:"خروج",lSubject:"اسم المادة",btnAddSub:"إضافة",lSelectSub:"اختر المادة",lAddStudent:"إضافة طالب جديد",btnAddStu:"إضافة",thName:"الاسم",thID:"الرقم القومي",thGrade:"الدرجة",thStatus:"الحالة",thAction:"إجراء",lSelectSub2:"اختر المادة",lName:"الاسم",lID:"الرقم القومي",btnShow:"عرض النتيجة",lYourGrade:"درجتك",lStatus:"الحالة",lRank:"ترتيبك",err:"املأ كل الحقول",saved:"تم الحفظ ✅",notFound:"البيانات غير صحيحة",noSubjects:"لا توجد مواد متاحة",lSettings:"⚙️ إعدادات الدخول",lCurPass:"كلمة السر الحالية",lNewUser:"اسم المستخدم الجديد",lNewPass:"كلمة السر الجديدة",btnSaveSettings:"حفظ التغييرات"},
+  en:{title:"Student Grades System",logoText:"Grades System",tabDoctor:"Doctor Panel",tabStudent:"Student Portal",lUser:"Username",lPass:"Password",btnLogin:"Login",btnStudent:"Enter as Student",btnLogout:"Logout",lSubject:"Subject Name",btnAddSub:"Add",lSelectSub:"Select Subject",lAddStudent:"Add New Student",btnAddStu:"Add",thName:"Name",thID:"National ID",thGrade:"Grade",thStatus:"Status",thAction:"Action",lSelectSub2:"Select Subject",lName:"Name",lID:"National ID",btnShow:"Show Result",lYourGrade:"Your Grade",lStatus:"Status",lRank:"Your Rank",err:"Fill all fields",saved:"Saved ✅",notFound:"Wrong data",noSubjects:"No subjects available",lSettings:"⚙️ Login Settings",lCurPass:"Current Password",lNewUser:"New Username",lNewPass:"New Password",btnSaveSettings:"Save Changes"},
+  jp:{title:"成績管理システム",logoText:"成績システム",tabDoctor:"教師パネル",tabStudent:"学生ポータル",lUser:"ユーザー名",lPass:"パスワード",btnLogin:"ログイン",btnStudent:"学生として入る",btnLogout:"ログアウト",lSubject:"科目名",btnAddSub:"追加",lSelectSub:"科目選択",lAddStudent:"学生追加",btnAddStu:"追加",thName:"名前",thID:"国民ID",thGrade:"成績",thStatus:"状態",thAction:"操作",lSelectSub2:"科目選択",lName:"名前",lID:"国民ID",btnShow:"結果表示",lYourGrade:"あなたの成績",lStatus:"状態",lRank:"順位",err:"入力してください",saved:"保存 ✅",notFound:"データが違います",noSubjects:"科目がありません",lSettings:"⚙️ ログイン設定",lCurPass:"現在のパスワード",lNewUser:"新しいユーザー名",lNewPass:"新しいパスワード",btnSaveSettings:"変更を保存"}
 };
 let lang = 'ar';
 
