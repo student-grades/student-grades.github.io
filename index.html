@@ -7,7 +7,7 @@
 <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root {--neon: #ff00ff}
+:root {--neon: #229ED9}
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo', sans-serif}
 body {background:#000;color:#fff; user-select: none; overflow-x: hidden;}
 #particlesCanvas {position: fixed; inset: 0; z-index: -999;}
@@ -42,6 +42,7 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
 .status-pass{color:#00ff88;font-weight:900}
 .status-fail{color:#ff4444;font-weight:900}
 .hidden{display:none !important}
+#btnApplyImport:disabled{opacity:0.4;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:15px 0}
 .stat-box{background:#0a0a0a;border:2px solid var(--neon);padding:15px;border-radius:15px;text-align:center}
 .stat-box h3{color:var(--neon);font-size:1.8em}
@@ -66,7 +67,7 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
     <div><div class="logo">📊 <span id="logoText">نظام الدرجات</span></div><div class="datetime" id="datetime"></div></div>
     <div class="header-tools">
       <button class="btn btn-small btn-danger" onclick="logout()" id="btnLogout">خروج</button>
-      <input type="color" id="colorPicker" value="#ff00ff">
+      <input type="color" id="colorPicker" value="#229ED9">
       <div class="lang-switch">
         <button class="lang-btn" data-lang="jp">日本語</button>
         <button class="lang-btn" data-lang="en">EN</button>
@@ -93,18 +94,18 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
         </div>
         <div class="group"><label id="lSelectSub">اختر المادة</label><div class="field"><select id="subjectList" onchange="loadStudents()"></select></div></div>
         <div id="noSubjectAlert" class="alert hidden">⚠️ لازم الدكتور يضيف مادة الاول</div>
-        <div class="tools"><input type="text" id="searchStu" placeholder="بحث عن طالب..." onkeyup="searchStudent()" style="flex:2;padding:10px;border-radius:10px;background:#111;border:2px solid var(--neon);color:#fff"><button class="btn btn-small" style="background:#00ff88;color:#000" onclick="exportExcel()" id="btnExport">📊 تصدير Excel</button></div>
+        <div class="tools"><input type="text" id="searchStu" placeholder="بحث عن طالب..." onkeyup="searchStudent()" style="flex:2;padding:10px;border-radius:10px;background:#111;border:2px solid var(--neon);color:#fff"><button class="btn btn-small" style="background:#00ff88;color:#000" onclick="exportExcel()" id="btnExport">📊 تصدير Excel</button><button class="btn btn-small" style="background:#00ff88;color:#000" onclick="document.getElementById('importFile').click()" id="btnImport">📥 استيراد إكسل</button><input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImportFile(this)"></div>
         <div class="group">
           <label id="lAddStudent">إضافة طالب جديد</label>
           <div class="field-row">
             <div class="field"><input type="text" id="stuName" placeholder="اسم الطالب"></div>
-            <div class="field"><input type="text" id="stuNationalID" placeholder="الرقم القومي 14 رقم" maxlength="14"></div>
+            <div class="field"><input type="text" id="stuNationalID" placeholder="الرقم المميز"></div>
             <button class="btn btn-small" onclick="addStudent()" id="btnAddStu">إضافة</button>
           </div>
         </div>
         <div style="overflow-x:auto">
         <table id="studentsTable">
-          <thead><tr><th id="thName">الاسم</th><th id="thID">الرقم القومي</th><th id="thGrade">الدرجة</th><th id="thStatus">الحالة</th><th id="thAction">إجراء</th></tr></thead>
+          <thead><tr><th id="thName">الاسم</th><th id="thID">الرقم المميز</th><th id="thGrade">الدرجة</th><th id="thStatus">الحالة</th><th id="thAction">إجراء</th></tr></thead>
           <tbody id="studentsBody"></tbody>
         </table>
         </div>
@@ -123,7 +124,7 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
         <div id="noSubjectAlertStudent" class="alert hidden">⚠️ لا توجد مواد متاحة حاليا. تواصل مع الدكتور</div>
         <div class="group"><label id="lSelectSub2">اختر المادة</label><div class="field"><select id="subjectListStudent"></select></div></div>
         <div class="group"><label id="lName">الاسم</label><div class="field"><input type="text" id="checkName" placeholder="اكتب اسمك بالكامل"></div></div>
-        <div class="group"><label id="lID">الرقم القومي</label><div class="field"><input type="text" id="checkNationalID" placeholder="اكتب رقمك القومي" maxlength="14"></div></div>
+        <div class="group"><label id="lID">الرقم المميز</label><div class="field"><input type="text" id="checkNationalID" placeholder="اكتب رقمك المميز"></div></div>
         <button class="btn" onclick="showResult()" id="btnShow">عرض النتيجة</button>
         <div id="resultBox" class="hidden">
           <h2 id="resName"></h2>
@@ -135,6 +136,22 @@ table td{background:#0a0a0a;padding:8px;text-align:center;border:1px solid #333}
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="conflictOverlay" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:10000;overflow-y:auto;padding:20px">
+  <div class="card" style="max-width:900px;margin:0 auto">
+    <h1 style="font-size:1.2em">تعارض في الرقم المميز</h1>
+    <p style="text-align:center;color:#ccc;font-weight:700;margin-bottom:15px">الأرقام دي موجودة بالفعل في المادة. اختار لكل واحد:</p>
+    <div id="conflictList"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:15px 0">
+      <button class="btn btn-small" style="background:#00ff88;color:#000" onclick="setAllConflicts('accept')">قبول الكل</button>
+      <button class="btn btn-small" style="background:#333;color:#fff" onclick="setAllConflicts('keep')">البقاء كما هو للكل</button>
+      <button class="btn btn-small btn-danger" onclick="setAllConflicts('delete')">حذف الكل</button>
+    </div>
+    <div id="conflictProgress" style="text-align:center;color:var(--neon);font-weight:900;margin-bottom:10px"></div>
+    <button class="btn" id="btnApplyImport" onclick="applyImport()" disabled>تنفيذ الاستيراد</button>
+    <button class="btn" style="background:#333;color:#fff" onclick="cancelImport()">إلغاء</button>
   </div>
 </div>
 
@@ -195,9 +212,9 @@ async function changeLogin(){
 }
 
 const LANG = {
-  ar:{title:"نظام إدارة درجات الطلاب",logoText:"نظام الدرجات",tabDoctor:"لوحة الدكتور",tabStudent:"بوابة الطالب",lUser:"اسم المستخدم",lPass:"كلمة السر",btnLogin:"دخول",btnStudent:"دخول كطالب",btnLogout:"خروج",lSubject:"اسم المادة",btnAddSub:"إضافة",lSelectSub:"اختر المادة",lAddStudent:"إضافة طالب جديد",btnAddStu:"إضافة",thName:"الاسم",thID:"الرقم القومي",thGrade:"الدرجة",thStatus:"الحالة",thAction:"إجراء",lSelectSub2:"اختر المادة",lName:"الاسم",lID:"الرقم القومي",btnShow:"عرض النتيجة",lYourGrade:"درجتك",lStatus:"الحالة",lRank:"ترتيبك",err:"املأ كل الحقول",saved:"تم الحفظ ✅",notFound:"البيانات غير صحيحة",noSubjects:"لا توجد مواد متاحة",lSettings:"⚙️ إعدادات الدخول",lCurPass:"كلمة السر الحالية",lNewUser:"اسم المستخدم الجديد",lNewPass:"كلمة السر الجديدة",btnSaveSettings:"حفظ التغييرات"},
-  en:{title:"Student Grades System",logoText:"Grades System",tabDoctor:"Doctor Panel",tabStudent:"Student Portal",lUser:"Username",lPass:"Password",btnLogin:"Login",btnStudent:"Enter as Student",btnLogout:"Logout",lSubject:"Subject Name",btnAddSub:"Add",lSelectSub:"Select Subject",lAddStudent:"Add New Student",btnAddStu:"Add",thName:"Name",thID:"National ID",thGrade:"Grade",thStatus:"Status",thAction:"Action",lSelectSub2:"Select Subject",lName:"Name",lID:"National ID",btnShow:"Show Result",lYourGrade:"Your Grade",lStatus:"Status",lRank:"Your Rank",err:"Fill all fields",saved:"Saved ✅",notFound:"Wrong data",noSubjects:"No subjects available",lSettings:"⚙️ Login Settings",lCurPass:"Current Password",lNewUser:"New Username",lNewPass:"New Password",btnSaveSettings:"Save Changes"},
-  jp:{title:"成績管理システム",logoText:"成績システム",tabDoctor:"教師パネル",tabStudent:"学生ポータル",lUser:"ユーザー名",lPass:"パスワード",btnLogin:"ログイン",btnStudent:"学生として入る",btnLogout:"ログアウト",lSubject:"科目名",btnAddSub:"追加",lSelectSub:"科目選択",lAddStudent:"学生追加",btnAddStu:"追加",thName:"名前",thID:"国民ID",thGrade:"成績",thStatus:"状態",thAction:"操作",lSelectSub2:"科目選択",lName:"名前",lID:"国民ID",btnShow:"結果表示",lYourGrade:"あなたの成績",lStatus:"状態",lRank:"順位",err:"入力してください",saved:"保存 ✅",notFound:"データが違います",noSubjects:"科目がありません",lSettings:"⚙️ ログイン設定",lCurPass:"現在のパスワード",lNewUser:"新しいユーザー名",lNewPass:"新しいパスワード",btnSaveSettings:"変更を保存"}
+  ar:{title:"نظام إدارة درجات الطلاب",logoText:"نظام الدرجات",tabDoctor:"لوحة الدكتور",tabStudent:"بوابة الطالب",lUser:"اسم المستخدم",lPass:"كلمة السر",btnLogin:"دخول",btnStudent:"دخول كطالب",btnLogout:"خروج",lSubject:"اسم المادة",btnAddSub:"إضافة",lSelectSub:"اختر المادة",lAddStudent:"إضافة طالب جديد",btnAddStu:"إضافة",thName:"الاسم",thID:"الرقم المميز",thGrade:"الدرجة",thStatus:"الحالة",thAction:"إجراء",lSelectSub2:"اختر المادة",lName:"الاسم",lID:"الرقم المميز",btnShow:"عرض النتيجة",lYourGrade:"درجتك",lStatus:"الحالة",lRank:"ترتيبك",err:"املأ كل الحقول",saved:"تم الحفظ ✅",notFound:"البيانات غير صحيحة",noSubjects:"لا توجد مواد متاحة",lSettings:"⚙️ إعدادات الدخول",lCurPass:"كلمة السر الحالية",lNewUser:"اسم المستخدم الجديد",lNewPass:"كلمة السر الجديدة",btnSaveSettings:"حفظ التغييرات"},
+  en:{title:"Student Grades System",logoText:"Grades System",tabDoctor:"Doctor Panel",tabStudent:"Student Portal",lUser:"Username",lPass:"Password",btnLogin:"Login",btnStudent:"Enter as Student",btnLogout:"Logout",lSubject:"Subject Name",btnAddSub:"Add",lSelectSub:"Select Subject",lAddStudent:"Add New Student",btnAddStu:"Add",thName:"Name",thID:"Unique Number",thGrade:"Grade",thStatus:"Status",thAction:"Action",lSelectSub2:"Select Subject",lName:"Name",lID:"Unique Number",btnShow:"Show Result",lYourGrade:"Your Grade",lStatus:"Status",lRank:"Your Rank",err:"Fill all fields",saved:"Saved ✅",notFound:"Wrong data",noSubjects:"No subjects available",lSettings:"⚙️ Login Settings",lCurPass:"Current Password",lNewUser:"New Username",lNewPass:"New Password",btnSaveSettings:"Save Changes"},
+  jp:{title:"成績管理システム",logoText:"成績システム",tabDoctor:"教師パネル",tabStudent:"学生ポータル",lUser:"ユーザー名",lPass:"パスワード",btnLogin:"ログイン",btnStudent:"学生として入る",btnLogout:"ログアウト",lSubject:"科目名",btnAddSub:"追加",lSelectSub:"科目選択",lAddStudent:"学生追加",btnAddStu:"追加",thName:"名前",thID:"固有番号",thGrade:"成績",thStatus:"状態",thAction:"操作",lSelectSub2:"科目選択",lName:"名前",lID:"固有番号",btnShow:"結果表示",lYourGrade:"あなたの成績",lStatus:"状態",lRank:"順位",err:"入力してください",saved:"保存 ✅",notFound:"データが違います",noSubjects:"科目がありません",lSettings:"⚙️ ログイン設定",lCurPass:"現在のパスワード",lNewUser:"新しいユーザー名",lNewPass:"新しいパスワード",btnSaveSettings:"変更を保存"}
 };
 let lang = 'ar';
 
@@ -272,8 +289,8 @@ function addStudent(){
   const subIdx=document.getElementById('subjectList').value; 
   const name=document.getElementById('stuName').value.trim(); 
   const nationalID=document.getElementById('stuNationalID').value.trim(); 
-  if(subIdx===''||!name||!nationalID||nationalID.length!=14){alert(LANG[lang].err);return} 
-  if(subjects[subIdx].students.find(s=>s.national_id===nationalID)) return alert("الرقم القومي موجود");
+  if(subIdx===''||!name||!nationalID){alert(LANG[lang].err);return} 
+  if(subjects[subIdx].students.find(s=>s.national_id===nationalID)) return alert("الرقم المميز موجود");
   subjects[subIdx].students.push({id: Date.now(), name, national_id: nationalID, grade: 0});
   saveData();
   document.getElementById('stuName').value='';document.getElementById('stuNationalID').value='';loadStudents() 
@@ -309,7 +326,211 @@ function deleteStudent(id){
 }
 
 function searchStudent(){const term=document.getElementById('searchStu').value.toLowerCase(); const rows=document.querySelectorAll('#studentsBody tr'); rows.forEach(r=>{r.style.display = r.cells[0].textContent.toLowerCase().includes(term) ? '' : 'none'})}
-function exportExcel(){const subIdx=document.getElementById('subjectList').value; if(subIdx===''){alert("اختر مادة");return} const ws=XLSX.utils.json_to_sheet(currentStudents); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"الدرجات"); XLSX.writeFile(wb, "report.xlsx");}
+function exportExcel(){const subIdx=document.getElementById('subjectList').value; if(subIdx===''){alert("اختر مادة");return} const rows=currentStudents.map(s=>({"الاسم":s.name,"الرقم المميز":s.national_id,"الدرجة":s.grade})); const ws=XLSX.utils.json_to_sheet(rows,{header:["الاسم","الرقم المميز","الدرجة"]}); ws['!cols']=[{wch:28},{wch:20},{wch:10}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"الدرجات"); XLSX.writeFile(wb, "report.xlsx");}
+
+/* ===== استيراد إكسل ===== */
+let importJob = null;
+
+function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]})}
+
+function arNorm(s){
+  return String(s==null?'':s)
+    .replace(/[\u064B-\u0652\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا')
+    .replace(/ى/g,'ي')
+    .replace(/ة/g,'ه')
+    .replace(/\s+/g,' ')
+    .trim()
+    .toLowerCase();
+}
+
+const IMPORT_HEADERS={
+  name:['الاسم','اسم','اسم الطالب','name','student name','student'],
+  number:['الرقم المميز','الرقم القومي','الرقم','unique number','national id','number','id'],
+  grade:['الدرجة','درجة','grade','score','mark']
+};
+
+function findImportHeader(grid){
+  const limit=Math.min(grid.length,10);
+  for(let r=0;r<limit;r++){
+    const cells=(grid[r]||[]).map(arNorm);
+    const roles={};
+    cells.forEach((c,i)=>{
+      if(c==='')return;
+      ['name','number','grade'].forEach(role=>{
+        if(roles[role]===undefined && IMPORT_HEADERS[role].some(h=>arNorm(h)===c)) roles[role]=i;
+      });
+    });
+    if(roles.name!==undefined && roles.number!==undefined && roles.grade!==undefined) return {row:r,roles:roles};
+  }
+  return null;
+}
+
+function handleImportFile(input){
+  const file=input.files && input.files[0];
+  input.value='';
+  if(!file)return;
+  const subIdx=document.getElementById('subjectList').value;
+  if(subIdx===''){alert("اختر مادة");return}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    let wb;
+    try{
+      const bytes=new Uint8Array(e.target.result);
+      if(/\.csv$/i.test(file.name||'')){
+        let text;
+        try{ text=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+        catch(_e1){ try{ text=new TextDecoder('windows-1256').decode(bytes); }catch(_e2){ text=new TextDecoder('utf-8').decode(bytes); } }
+        if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+        wb=XLSX.read(text,{type:'string'});
+      } else {
+        wb=XLSX.read(bytes,{type:'array'});
+      }
+    }
+    catch(err){ alert('مش قادر أقرأ الملف: '+err.message); return; }
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    if(!ws){ alert('الملف فاضي'); return; }
+    const grid=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+    const head=findImportHeader(grid);
+    if(!head){ alert('الملف لازم يكون فيه الأعمدة دي: الاسم / الرقم المميز / الدرجة'); return; }
+    const rows=[]; const seen=new Map(); let skipped=0;
+    for(let r=head.row+1;r<grid.length;r++){
+      const raw=grid[r]||[];
+      const name=String(raw[head.roles.name]==null?'':raw[head.roles.name]).trim();
+      const number=String(raw[head.roles.number]==null?'':raw[head.roles.number]).trim();
+      const gradeStr=String(raw[head.roles.grade]==null?'':raw[head.roles.grade]).trim();
+      if(!name && !number && !gradeStr) continue;
+      if(!name || !number){ skipped++; continue; }
+      let grade=null;
+      if(gradeStr!==''){
+        const g=Number(gradeStr);
+        if(!isFinite(g)){ skipped++; continue; }
+        grade=g;
+      }
+      if(seen.has(number)){ skipped++; continue; }
+      seen.set(number,true);
+      rows.push({name:name,number:number,grade:grade});
+    }
+    if(rows.length===0){ alert('مفيش صفوف صالحة في الملف'+(skipped?'\nصفوف اتخطت: '+skipped:'')); return; }
+    const students=subjects[subIdx].students;
+    const conflicts=[];
+    rows.forEach(row=>{
+      const ex=students.find(s=>String(s.national_id).trim()===row.number);
+      if(ex) conflicts.push({existingId:ex.id,existingName:ex.name,existingNumber:ex.national_id,existingGrade:(ex.grade===0||ex.grade)?ex.grade:'-',row:row,choice:null});
+    });
+    importJob={subIdx:subIdx,rows:rows,conflicts:conflicts,skipped:skipped};
+    if(conflicts.length===0){ applyImport(); return; }
+    openConflictModal();
+  };
+  reader.onerror=function(){ alert('مش قادر أقرأ الملف'); };
+  reader.readAsArrayBuffer(file);
+}
+
+function conflictItemHTML(c,idx){
+  const g=(c.row.grade==null?'-':c.row.grade);
+  return '<div data-cidx="'+idx+'" style="border:2px solid #333;border-radius:15px;padding:12px;margin-bottom:12px;background:#0a0a0a">'
+   +'<div style="display:flex;gap:12px;flex-wrap:wrap">'
+   +'<div style="flex:1;min-width:200px;border:2px solid #ff4444;border-radius:12px;padding:10px;text-align:right">'
+   +'<div style="color:#ff4444;font-weight:900;margin-bottom:6px">موجود في المادة</div>'
+   +'<div><b>الاسم:</b> '+escHtml(c.existingName)+'</div>'
+   +'<div><b>الرقم المميز:</b> '+escHtml(c.existingNumber)+'</div>'
+   +'<div><b>الدرجة:</b> '+escHtml(c.existingGrade)+'</div>'
+   +'</div>'
+   +'<div style="flex:1;min-width:200px;border:2px solid #00ff88;border-radius:12px;padding:10px;text-align:right">'
+   +'<div style="color:#00ff88;font-weight:900;margin-bottom:6px">اللي في الملف</div>'
+   +'<div><b>الاسم:</b> '+escHtml(c.row.name)+'</div>'
+   +'<div><b>الرقم المميز:</b> '+escHtml(c.row.number)+'</div>'
+   +'<div><b>الدرجة:</b> '+escHtml(g)+'</div>'
+   +'</div></div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+   +'<button class="btn btn-small" style="background:#00ff88;color:#000" data-act="accept" onclick="setConflict('+idx+',\'accept\')">قبول</button>'
+   +'<button class="btn btn-small" style="background:#333;color:#fff" data-act="keep" onclick="setConflict('+idx+',\'keep\')">البقاء كما هو</button>'
+   +'<button class="btn btn-small btn-danger" data-act="delete" onclick="setConflict('+idx+',\'delete\')">حذف</button>'
+   +'</div><div data-chosen style="margin-top:8px;color:var(--neon);font-weight:900;font-size:0.9em"></div></div>';
+}
+
+function openConflictModal(){
+  const list=document.getElementById('conflictList');
+  list.innerHTML=importJob.conflicts.map((c,idx)=>conflictItemHTML(c,idx)).join('');
+  document.getElementById('conflictOverlay').classList.remove('hidden');
+  paintConflicts();
+}
+
+function paintConflicts(){
+  importJob.conflicts.forEach((c,idx)=>{
+    const item=document.querySelector('[data-cidx="'+idx+'"]');
+    if(!item)return;
+    item.querySelectorAll('button[data-act]').forEach(b=>{
+      const on=b.getAttribute('data-act')===c.choice;
+      b.style.outline=on?'3px solid #fff':'none';
+      b.style.opacity='1';
+    });
+    const chosen=item.querySelector('[data-chosen]');
+    if(chosen) chosen.textContent=c.choice?('اختيارك: '+{accept:'قبول',keep:'البقاء كما هو',delete:'حذف'}[c.choice]):'لسه مختارش';
+  });
+  const total=importJob.conflicts.length;
+  const done=importJob.conflicts.filter(c=>c.choice).length;
+  document.getElementById('conflictProgress').textContent='اختارت '+done+' من '+total;
+  document.getElementById('btnApplyImport').disabled=(done!==total);
+}
+
+function setConflict(idx,act){
+  const c=importJob.conflicts[idx];
+  if(!c)return;
+  if(act==='delete'){
+    if(!confirm('هيتحذف الطالب الموجود «'+c.existingName+'» ويتضاف اللي في الملف مكانه. متأكد؟'))return;
+  }
+  c.choice=act;
+  paintConflicts();
+}
+
+function setAllConflicts(act){
+  if(!importJob)return;
+  if(act==='delete'){
+    const n=importJob.conflicts.filter(c=>c.choice!=='delete').length;
+    if(!confirm('هيتحذف '+n+' طالب موجود ويتضاف اللي في الملف مكانهم. متأكد؟'))return;
+  }
+  importJob.conflicts.forEach(c=>{c.choice=act});
+  paintConflicts();
+}
+
+function cancelImport(){
+  importJob=null;
+  document.getElementById('conflictList').innerHTML='';
+  document.getElementById('conflictOverlay').classList.add('hidden');
+}
+
+function applyImport(){
+  const job=importJob;
+  if(!job)return;
+  if(job.conflicts.some(c=>!c.choice)){ alert('اختار لكل تعارض الأول'); return; }
+  const students=subjects[job.subIdx].students;
+  const byNumber=new Map();
+  job.conflicts.forEach(c=>byNumber.set(c.row.number,c));
+  let added=0,updated=0,deleted=0,kept=0;
+  job.rows.forEach((row,i)=>{
+    const c=byNumber.get(row.number);
+    const newStudent=()=>({id:Date.now()+i,name:row.name,national_id:row.number,grade:(row.grade==null?0:row.grade)});
+    if(!c){ students.push(newStudent()); added++; return; }
+    if(c.choice==='accept'){
+      const ex=students.find(s=>s.id===c.existingId);
+      if(ex){ ex.name=row.name; if(row.grade!=null) ex.grade=row.grade; updated++; }
+      return;
+    }
+    if(c.choice==='keep'){ kept++; return; }
+    if(c.choice==='delete'){
+      const pos=students.findIndex(s=>s.id===c.existingId);
+      if(pos>-1) students.splice(pos,1);
+      students.push(newStudent()); deleted++; added++;
+    }
+  });
+  importJob=null;
+  document.getElementById('conflictList').innerHTML='';
+  document.getElementById('conflictOverlay').classList.add('hidden');
+  saveData();
+  loadStudents();
+  alert('تم الاستيراد\nاتضاف: '+added+'\nاتحدّث: '+updated+'\nاتحذف: '+deleted+'\nاتساب زي ما هو: '+kept+'\nصفوف اتخطت: '+job.skipped);
+}
 
 function showResult(){ 
   const subIdx=document.getElementById('subjectListStudent').value; 
